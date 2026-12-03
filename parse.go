@@ -218,6 +218,7 @@ func parseCoordinateSystem(proj string) (CoordinateSystem, error) {
 		Zone                             int64
 		PrimeMeridian                    float64
 		South                            = false
+		krovak                           bool
 		err                              error
 	)
 
@@ -307,10 +308,6 @@ func parseCoordinateSystem(proj string) (CoordinateSystem, error) {
 				}
 			case "tmerc":
 				toCS = func() CoordinateSystem {
-					if Scale == 0 {
-						Scale = 1
-					}
-
 					return TransverseMercator{
 						Lonf:   Lonf,
 						Latf:   Latf,
@@ -341,6 +338,7 @@ func parseCoordinateSystem(proj string) (CoordinateSystem, error) {
 					}
 				}
 			case "krovak":
+				krovak = true
 				toCS = func() CoordinateSystem {
 					return Krovak{
 						Lonf:   Lonf,
@@ -384,6 +382,15 @@ func parseCoordinateSystem(proj string) (CoordinateSystem, error) {
 			default:
 				return nil, fmt.Errorf("proj '%s' is not implemented", val)
 			}
+		}
+	}
+
+	// A missing +k_0 means a scale factor of 1 (0.9999 for krovak), not 0,
+	// which would collapse every projected coordinate to 0 or NaN.
+	if Scale == 0 {
+		Scale = 1
+		if krovak {
+			Scale = 0.9999
 		}
 	}
 
